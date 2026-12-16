@@ -1,0 +1,6 @@
+{
+  "name": "EduCore",
+  "description": "Education Institute Management System with Role-Based Access, Admissions, Student Profiles, Double-Entry Accounting (BDT), Attendance, Exams, and Bengali/English Support",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,559 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == 'mogostudio0@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidRole(role) {
+      return role in ['SUPER_ADMIN', 'INSTITUTE_ADMIN', 'ACCOUNTANT', 'TEACHER', 'STUDENT', 'GUARDIAN', 'ADMISSION_OFFICER'];
+    }
+
+    function isValidPaymentMethod(method) {
+      return method in ['CASH', 'BKASH', 'NAGAD', 'BANK'];
+    }
+
+    // --- ENTITY VALIDATION HELPERS ---
+    function isValidUserProfile(data, userId) {
+      return data.uid is string && data.uid == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 150 &&
+             data.instituteName is string && data.instituteName.size() >= 1 && data.instituteName.size() <= 120 &&
+             (!('instituteNameBn' in data) || (data.instituteNameBn is string && data.instituteNameBn.size() <= 120)) &&
+             data.activeRole is string && isValidRole(data.activeRole) &&
+             data.preferredLanguage in ['EN', 'BN'] &&
+             data.status in ['ACTIVE', 'SUSPENDED'];
+    }
+
+    function isValidStaffUser(data, userId) {
+      return data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 150 &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 30)) &&
+             data.role is string && isValidRole(data.role) &&
+             (!('department' in data) || (data.department is string && data.department.size() <= 80)) &&
+             data.monthlySalaryPaisa is int && data.monthlySalaryPaisa >= 0 && data.monthlySalaryPaisa <= 1000000000 &&
+             data.status in ['ACTIVE', 'SUSPENDED'] &&
+             (!('permissionsNote' in data) || (data.permissionsNote is string && data.permissionsNote.size() <= 200));
+    }
+
+    function isValidAcademicClass(data, userId) {
+      return data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             (!('nameBn' in data) || (data.nameBn is string && data.nameBn.size() <= 80)) &&
+             data.courseCode is string && data.courseCode.size() >= 1 && data.courseCode.size() <= 30 &&
+             data.batchName is string && data.batchName.size() >= 1 && data.batchName.size() <= 60 &&
+             (!('teacherName' in data) || (data.teacherName is string && data.teacherName.size() <= 100)) &&
+             (!('scheduleSummary' in data) || (data.scheduleSummary is string && data.scheduleSummary.size() <= 160)) &&
+             data.monthlyFeePaisa is int && data.monthlyFeePaisa >= 0 && data.monthlyFeePaisa <= 100000000 &&
+             data.admissionFeePaisa is int && data.admissionFeePaisa >= 0 && data.admissionFeePaisa <= 100000000;
+    }
+
+    function isValidAdmission(data, userId) {
+      return data.userId == userId &&
+             data.applicationNo is string && data.applicationNo.size() >= 3 && data.applicationNo.size() <= 40 &&
+             data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 100 &&
+             (!('studentNameBn' in data) || (data.studentNameBn is string && data.studentNameBn.size() <= 100)) &&
+             data.fatherName is string && data.fatherName.size() >= 1 && data.fatherName.size() <= 100 &&
+             data.motherName is string && data.motherName.size() >= 1 && data.motherName.size() <= 100 &&
+             data.guardianName is string && data.guardianName.size() >= 1 && data.guardianName.size() <= 100 &&
+             data.guardianPhone is string && data.guardianPhone.size() >= 5 && data.guardianPhone.size() <= 30 &&
+             data.address is string && data.address.size() >= 1 && data.address.size() <= 250 &&
+             (!('previousInstitution' in data) || (data.previousInstitution is string && data.previousInstitution.size() <= 150)) &&
+             (!('previousGpa' in data) || (data.previousGpa is string && data.previousGpa.size() <= 20)) &&
+             data.classId is string && isValidId(data.classId) &&
+             data.className is string && data.className.size() >= 1 && data.className.size() <= 80 &&
+             data.admissionFeePaisa is int && data.admissionFeePaisa >= 0 && data.admissionFeePaisa <= 100000000 &&
+             isValidPaymentMethod(data.paymentMethod) &&
+             (!('paymentRef' in data) || (data.paymentRef is string && data.paymentRef.size() <= 80)) &&
+             data.status in ['PENDING', 'APPROVED', 'REJECTED', 'ENROLLED'] &&
+             (!('studentId' in data) || (data.studentId is string && data.studentId.size() <= 128));
+    }
+
+    function isValidStudent(data, userId) {
+      return data.userId == userId &&
+             data.studentCode is string && data.studentCode.size() >= 3 && data.studentCode.size() <= 40 &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100 &&
+             (!('fullNameBn' in data) || (data.fullNameBn is string && data.fullNameBn.size() <= 100)) &&
+             data.fatherName is string && data.fatherName.size() >= 1 && data.fatherName.size() <= 100 &&
+             data.motherName is string && data.motherName.size() >= 1 && data.motherName.size() <= 100 &&
+             data.guardianName is string && data.guardianName.size() >= 1 && data.guardianName.size() <= 100 &&
+             data.guardianPhone is string && data.guardianPhone.size() >= 5 && data.guardianPhone.size() <= 30 &&
+             data.address is string && data.address.size() >= 1 && data.address.size() <= 250 &&
+             data.classId is string && isValidId(data.classId) &&
+             data.className is string && data.className.size() >= 1 && data.className.size() <= 80 &&
+             data.batchName is string && data.batchName.size() >= 1 && data.batchName.size() <= 60 &&
+             data.rollNumber is string && data.rollNumber.size() >= 1 && data.rollNumber.size() <= 30 &&
+             data.monthlyFeePaisa is int && data.monthlyFeePaisa >= 0 && data.monthlyFeePaisa <= 100000000 &&
+             data.discountPaisa is int && data.discountPaisa >= 0 && data.discountPaisa <= 100000000 &&
+             data.status in ['ACTIVE', 'INACTIVE', 'GRADUATED', 'TRANSFERRED'] &&
+             (!('admissionId' in data) || (data.admissionId is string && data.admissionId.size() <= 128));
+    }
+
+    function isValidAccount(data, userId) {
+      return data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             (!('nameBn' in data) || (data.nameBn is string && data.nameBn.size() <= 80)) &&
+             data.accountType in ['CASH', 'BANK', 'MOBILE_BANKING'] &&
+             data.provider is string && data.provider.size() >= 1 && data.provider.size() <= 50 &&
+             (!('accountNumber' in data) || (data.accountNumber is string && data.accountNumber.size() <= 50)) &&
+             data.openingBalancePaisa is int && data.openingBalancePaisa >= -10000000000 && data.openingBalancePaisa <= 10000000000 &&
+             data.currentBalancePaisa is int && data.currentBalancePaisa >= -10000000000 && data.currentBalancePaisa <= 10000000000;
+    }
+
+    function isValidFeeInvoice(data, userId) {
+      return data.userId == userId &&
+             data.invoiceNo is string && data.invoiceNo.size() >= 3 && data.invoiceNo.size() <= 40 &&
+             data.studentId is string && isValidId(data.studentId) &&
+             data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 100 &&
+             data.className is string && data.className.size() >= 1 && data.className.size() <= 80 &&
+             data.feeCategory in ['ADMISSION', 'TUITION', 'EXAM', 'REGISTRATION', 'CERTIFICATE', 'LIBRARY', 'OTHER'] &&
+             data.billingMonth is string && data.billingMonth.size() >= 1 && data.billingMonth.size() <= 30 &&
+             data.totalAmountPaisa is int && data.totalAmountPaisa >= 0 && data.totalAmountPaisa <= 100000000 &&
+             data.discountPaisa is int && data.discountPaisa >= 0 && data.discountPaisa <= 100000000 &&
+             data.lateFeePaisa is int && data.lateFeePaisa >= 0 && data.lateFeePaisa <= 100000000 &&
+             data.paidAmountPaisa is int && data.paidAmountPaisa >= 0 && data.paidAmountPaisa <= 100000000 &&
+             data.dueAmountPaisa is int && data.dueAmountPaisa >= 0 && data.dueAmountPaisa <= 100000000 &&
+             data.status in ['UNPAID', 'PARTIAL', 'PAID', 'WAIVED'] &&
+             data.dueDateMillis is int && data.dueDateMillis >= 0;
+    }
+
+    function isValidLedgerEntry(data, userId) {
+      return data.userId == userId &&
+             data.txnCode is string && data.txnCode.size() >= 3 && data.txnCode.size() <= 40 &&
+             data.entryType in ['INCOME', 'EXPENSE', 'TRANSFER', 'SALARY', 'REFUND'] &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.debitAccountId is string && isValidId(data.debitAccountId) &&
+             data.debitAccountName is string && data.debitAccountName.size() >= 1 && data.debitAccountName.size() <= 80 &&
+             data.creditAccountId is string && isValidId(data.creditAccountId) &&
+             data.creditAccountName is string && data.creditAccountName.size() >= 1 && data.creditAccountName.size() <= 80 &&
+             data.amountPaisa is int && data.amountPaisa > 0 && data.amountPaisa <= 10000000000 &&
+             isValidPaymentMethod(data.paymentMethod) &&
+             (!('referenceNo' in data) || (data.referenceNo is string && data.referenceNo.size() <= 80)) &&
+             (!('studentId' in data) || (data.studentId is string && data.studentId.size() <= 128)) &&
+             (!('invoiceId' in data) || (data.invoiceId is string && data.invoiceId.size() <= 128)) &&
+             (!('vendorOrPayee' in data) || (data.vendorOrPayee is string && data.vendorOrPayee.size() <= 100)) &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 300)) &&
+             data.approvalStatus in ['APPROVED', 'PENDING', 'VOIDED'] &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 100 &&
+             data.txnDateMillis is int && data.txnDateMillis > 0;
+    }
+
+    function isValidPayroll(data, userId) {
+      return data.userId == userId &&
+             data.payrollCode is string && data.payrollCode.size() >= 3 && data.payrollCode.size() <= 40 &&
+             data.staffId is string && isValidId(data.staffId) &&
+             data.staffName is string && data.staffName.size() >= 1 && data.staffName.size() <= 100 &&
+             data.role is string && data.role.size() >= 1 && data.role.size() <= 40 &&
+             data.billingMonth is string && data.billingMonth.size() >= 1 && data.billingMonth.size() <= 30 &&
+             data.basicSalaryPaisa is int && data.basicSalaryPaisa >= 0 && data.basicSalaryPaisa <= 1000000000 &&
+             data.bonusPaisa is int && data.bonusPaisa >= 0 && data.bonusPaisa <= 1000000000 &&
+             data.deductionPaisa is int && data.deductionPaisa >= 0 && data.deductionPaisa <= 1000000000 &&
+             data.netSalaryPaisa is int && data.netSalaryPaisa >= 0 && data.netSalaryPaisa <= 1000000000 &&
+             isValidPaymentMethod(data.paymentMethod) &&
+             data.accountId is string && isValidId(data.accountId) &&
+             data.status in ['PENDING', 'PAID'] &&
+             data.paidAtMillis is int && data.paidAtMillis >= 0;
+    }
+
+    function isValidAttendance(data, userId) {
+      return data.userId == userId &&
+             data.targetType in ['STUDENT', 'TEACHER'] &&
+             data.targetId is string && isValidId(data.targetId) &&
+             data.targetName is string && data.targetName.size() >= 1 && data.targetName.size() <= 100 &&
+             (!('classId' in data) || (data.classId is string && data.classId.size() <= 128)) &&
+             (!('className' in data) || (data.className is string && data.className.size() <= 80)) &&
+             data.dateKey is string && data.dateKey.size() >= 8 && data.dateKey.size() <= 20 &&
+             data.status in ['PRESENT', 'ABSENT', 'LATE'] &&
+             (!('remarks' in data) || (data.remarks is string && data.remarks.size() <= 200)) &&
+             data.markedBy is string && data.markedBy.size() >= 1 && data.markedBy.size() <= 100;
+    }
+
+    function isValidExamResult(data, userId) {
+      return data.userId == userId &&
+             data.examTitle is string && data.examTitle.size() >= 1 && data.examTitle.size() <= 100 &&
+             data.classId is string && isValidId(data.classId) &&
+             data.className is string && data.className.size() >= 1 && data.className.size() <= 80 &&
+             data.subjectName is string && data.subjectName.size() >= 1 && data.subjectName.size() <= 80 &&
+             data.studentId is string && isValidId(data.studentId) &&
+             data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 100 &&
+             data.examDateKey is string && data.examDateKey.size() >= 8 && data.examDateKey.size() <= 20 &&
+             data.maxMarks is int && data.maxMarks > 0 && data.maxMarks <= 1000 &&
+             data.obtainedMarks is int && data.obtainedMarks >= 0 && data.obtainedMarks <= data.maxMarks &&
+             data.grade is string && data.grade.size() >= 1 && data.grade.size() <= 10 &&
+             data.gpaHundredths is int && data.gpaHundredths >= 0 && data.gpaHundredths <= 500 &&
+             data.published is bool;
+    }
+
+    function isValidLearningMaterial(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.classId is string && isValidId(data.classId) &&
+             data.className is string && data.className.size() >= 1 && data.className.size() <= 80 &&
+             data.subjectName is string && data.subjectName.size() >= 1 && data.subjectName.size() <= 80 &&
+             data.materialType in ['HOMEWORK', 'PDF_NOTE', 'VIDEO_LINK'] &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 400)) &&
+             (!('dueDateKey' in data) || (data.dueDateKey is string && data.dueDateKey.size() <= 20)) &&
+             (!('resourceUrl' in data) || (data.resourceUrl is string && data.resourceUrl.size() <= 300)) &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 100;
+    }
+
+    function isValidNotice(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             (!('titleBn' in data) || (data.titleBn is string && data.titleBn.size() <= 120)) &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 600 &&
+             (!('bodyBn' in data) || (data.bodyBn is string && data.bodyBn.size() <= 600)) &&
+             data.audience in ['ALL', 'STUDENTS', 'GUARDIANS', 'TEACHERS', 'CLASS'] &&
+             (!('className' in data) || (data.className is string && data.className.size() <= 80)) &&
+             data.priority in ['NORMAL', 'URGENT'] &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 100;
+    }
+
+    function isValidLibraryBook(data, userId) {
+      return data.userId == userId &&
+             data.isbn is string && data.isbn.size() >= 1 && data.isbn.size() <= 40 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.author is string && data.author.size() >= 1 && data.author.size() <= 100 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.totalCopies is int && data.totalCopies >= 1 && data.totalCopies <= 5000 &&
+             data.availableCopies is int && data.availableCopies >= 0 && data.availableCopies <= data.totalCopies &&
+             (!('issuedToStudentId' in data) || (data.issuedToStudentId is string && data.issuedToStudentId.size() <= 128)) &&
+             (!('issuedToStudentName' in data) || (data.issuedToStudentName is string && data.issuedToStudentName.size() <= 100)) &&
+             data.finePerDayPaisa is int && data.finePerDayPaisa >= 0 && data.finePerDayPaisa <= 100000 &&
+             data.status in ['AVAILABLE', 'ISSUED', 'OVERDUE'];
+    }
+
+    function isValidAuditLog(data, userId) {
+      return data.userId == userId &&
+             data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 &&
+             data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 100 &&
+             data.action is string && data.action.size() >= 1 && data.action.size() <= 60 &&
+             data.module is string && data.module.size() >= 1 && data.module.size() <= 60 &&
+             data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 300;
+    }
+
+    // --- ADMIN DIRECTORY (READ-ONLY FROM CLIENT) ---
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && request.auth.uid == adminUid;
+      allow list, create, update, delete: if false;
+    }
+
+    // --- INSTITUTION / USER WORKSPACE ---
+    match /users/{userId} {
+      allow get: if (isOwner(userId) || isAdmin()) && isValidId(userId);
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() && isOwner(userId) && isValidId(userId) &&
+                       incoming().keys().hasAll(['uid', 'displayName', 'email', 'instituteName', 'activeRole', 'preferredLanguage', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['uid', 'displayName', 'email', 'instituteName', 'instituteNameBn', 'activeRole', 'preferredLanguage', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+
+      allow update: if (isOwner(userId) || isAdmin()) && isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().uid == existing().uid &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'instituteName', 'instituteNameBn', 'activeRole', 'preferredLanguage', 'status', 'updatedAt']);
+
+      allow delete: if false;
+
+      // 1. Staff & Role Access
+      match /staff_users/{staffId} {
+        allow get: if (isOwner(userId) || isAdmin()) && isValidId(staffId);
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if (isOwner(userId) || isAdmin()) && isValidId(staffId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'email', 'role', 'monthlySalaryPaisa', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'email', 'phone', 'role', 'department', 'monthlySalaryPaisa', 'status', 'permissionsNote', 'createdAt', 'updatedAt']) &&
+                         isValidStaffUser(incoming(), userId) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if (isOwner(userId) || isAdmin()) && isValidId(staffId) &&
+                         isValidStaffUser(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email', 'phone', 'role', 'department', 'monthlySalaryPaisa', 'status', 'permissionsNote', 'updatedAt']);
+        allow delete: if (isOwner(userId) || isAdmin()) && isValidId(staffId);
+      }
+
+      // 2. Classes / Courses / Batches
+      match /classes/{classId} {
+        allow get: if (isOwner(userId) || isAdmin()) && isValidId(classId);
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if (isOwner(userId) || isAdmin()) && isValidId(classId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'courseCode', 'batchName', 'monthlyFeePaisa', 'admissionFeePaisa', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'nameBn', 'courseCode', 'batchName', 'teacherName', 'scheduleSummary', 'monthlyFeePaisa', 'admissionFeePaisa', 'createdAt', 'updatedAt']) &&
+                         isValidAcademicClass(incoming(), userId) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if (isOwner(userId) || isAdmin()) && isValidId(classId) &&
+                         isValidAcademicClass(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'nameBn', 'courseCode', 'batchName', 'teacherName', 'scheduleSummary', 'monthlyFeePaisa', 'admissionFeePaisa', 'updatedAt']);
+        allow delete: if (isOwner(userId) || isAdmin()) && isValidId(classId);
+      }
+
+      // 3. Admissions
+      match /admissions/{admissionId} {
+        allow get: if (isOwner(userId) || isAdmin()) && isValidId(admissionId);
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if (isOwner(userId) || isAdmin()) && isValidId(admissionId) &&
+                         incoming().keys().hasAll(['userId', 'applicationNo', 'studentName', 'fatherName', 'motherName', 'guardianName', 'guardianPhone', 'address', 'classId', 'className', 'admissionFeePaisa', 'paymentMethod', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'applicationNo', 'studentName', 'studentNameBn', 'fatherName', 'motherName', 'guardianName', 'guardianPhone', 'address', 'previousInstitution', 'previousGpa', 'classId', 'className', 'admissionFeePaisa', 'paymentMethod', 'paymentRef', 'status', 'studentId', 'createdAt', 'updatedAt']) &&
+                         isValidAdmission(incoming(), userId) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if (isOwner(userId) || isAdmin()) && isValidId(admissionId) &&
+                         isValidAdmission(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().applicationNo == existing().applicationNo &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         (existing().status != 'ENROLLED' || isAdmin()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['studentName', 'studentNameBn', 'fatherName', 'motherName', 'guardianName', 'guardianPhone', 'address', 'previousInstitution', 'previousGpa', 'classId', 'className', 'admissionFeePaisa', 'paymentMethod', 'paymentRef', 'status', 'studentId', 'updatedAt']);
+        allow delete: if (isOwner(userId) || isAdmin()) && isValidId(admissionId);
+      }
+
+      // 4. Students
+      match /students/{studentId} {
+        allow get: if (isOwner(userId) || isAdmin()) && isValidId(studentId);
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if (isOwner(userId) || isAdmin()) && isValidId(studentId) &&
+                         incoming().keys().hasAll(['userId', 'studentCode', 'fullName', 'fatherName', 'motherName', 'guardianName', 'guardianPhone', 'address', 'classId', 'className', 'batchName', 'rollNumber', 'monthlyFeePaisa', 'discountPaisa', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'studentCode', 'fullName', 'fullNameBn', 'fatherName', 'motherName', 'guardianName', 'guardianPhone', 'address', 'classId', 'className', 'batchName', 'rollNumber', 'monthlyFeePaisa', 'discountPaisa', 'status', 'admissionId', 'createdAt', 'updatedAt']) &&
+                         isValidStudent(incoming(), userId) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if (isOwner(userId) || isAdmin()) && isValidId(studentId) &&
+                         isValidStudent(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().studentCode == existing().studentCode &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'fullNameBn', 'fatherName', 'motherName', 'guardianName', 'guardianPhone', 'address', 'classId', 'className', 'batchName', 'rollNumber', 'monthlyFeePaisa', 'discountPaisa', 'status', 'updatedAt']);
+        allow delete: if (isOwner(userId) || isAdmin()) && isValidId(studentId);
+      }
+
+      // 5. Cash & Bank Accounts
+      match /accounts/{accountId} {
+        allow get: if (isOwner(userId) || isAdmin()) && isValidId(accountId);
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if (isOwner(userId) || isAdmin()) && isValidId(accountId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'accountType', 'provider', 'openingBalancePaisa', 'currentBalancePaisa', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'nameBn', 'accountType', 'provider', 'accountNumber', 'openingBalancePaisa', 'currentBalancePaisa', 'createdAt', 'updatedAt']) &&
+                         isValidAccount(incoming(), userId) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if (isOwner(userId) || isAdmin()) && isValidId(accountId) &&
+                         isValidAccount(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'nameBn', 'provider', 'accountNumber', 'currentBalancePaisa', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      // 6. Fee Invoices
+      match /fee_invoices/{invoiceId} {
+        allow get: if (isOwner(userId) || isAdmin()) && isValidId(invoiceId);
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if (isOwner(userId) || isAdmin()) && isValidId(invoiceId) &&
+                         incoming().keys().hasAll(['userId', 'invoiceNo', 'studentId', 'studentName', 'className', 'feeCategory', 'billingMonth', 'totalAmountPaisa', 'discountPaisa', 'lateFeePaisa', 'paidAmountPaisa', 'dueAmountPaisa', 'status', 'dueDateMillis', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'invoiceNo', 'studentId', 'studentName', 'className', 'feeCategory', 'billingMonth', 'totalAmountPaisa', 'discountPaisa', 'lateFeePaisa', 'paidAmountPaisa', 'dueAmountPaisa', 'status', 'dueDateMillis', 'createdAt', 'updatedAt']) &&
+                         isValidFeeInvoice(incoming(), userId) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if (isOwner(userId) || isAdmin()) && isValidId(invoiceId) &&
+                         isValidFeeInvoice(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().invoiceNo == existing().invoiceNo &&
+                         incoming().studentId == existing().studentId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['discountPaisa', 'lateFeePaisa', 'paidAmountPaisa', 'dueAmountPaisa', 'status', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      // 7. Immutable Double-Entry Ledger Entries (NO PERMANENT DELETE)
+      match /ledger_entries/{entryId} {
+        allow get: if (isOwner(userId) || isAdmin()) && isValidId(entryId);
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if (isOwner(userId) || isAdmin()) && isValidId(entryId) &&
+                         incoming().keys().hasAll(['userId', 'txnCode', 'entryType', 'category', 'debitAccountId', 'debitAccountName', 'creditAccountId', 'creditAccountName', 'amountPaisa', 'paymentMethod', 'approvalStatus', 'createdBy', 'txnDateMillis', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'txnCode', 'entryType', 'category', 'debitAccountId', 'debitAccountName', 'creditAccountId', 'creditAccountName', 'amountPaisa', 'paymentMethod', 'referenceNo', 'studentId', 'invoiceId', 'vendorOrPayee', 'description', 'approvalStatus', 'createdBy', 'txnDateMillis', 'createdAt', 'updatedAt']) &&
+                         isValidLedgerEntry(incoming(), userId) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if (isOwner(userId) || isAdmin()) && isValidId(entryId) &&
+                         isValidLedgerEntry(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().txnCode == existing().txnCode &&
+                         incoming().entryType == existing().entryType &&
+                         incoming().amountPaisa == existing().amountPaisa &&
+                         incoming().debitAccountId == existing().debitAccountId &&
+                         incoming().creditAccountId == existing().creditAccountId &&
+                         incoming().createdAt == existing().createdAt &&
+                         existing().approvalStatus != 'VOIDED' &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['approvalStatus', 'description', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      // 8. Payrolls
+      match /payrolls/{payrollId} {
+        allow get: if (isOwner(userId) || isAdmin()) && isValidId(payrollId);
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if (isOwner(userId) || isAdmin()) && isValidId(payrollId) &&
+                         incoming().keys().hasAll(['userId', 'payrollCode', 'staffId', 'staffName', 'role', 'billingMonth', 'basicSalaryPaisa', 'bonusPaisa', 'deductionPaisa', 'netSalaryPaisa', 'paymentMethod', 'accountId', 'status', 'paidAtMillis', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'payrollCode', 'staffId', 'staffName', 'role', 'billingMonth', 'basicSalaryPaisa', 'bonusPaisa', 'deductionPaisa', 'netSalaryPaisa', 'paymentMethod', 'accountId', 'status', 'paidAtMillis', 'createdAt', 'updatedAt']) &&
+                         isValidPayroll(incoming(), userId) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if (isOwner(userId) || isAdmin()) && isValidId(payrollId) &&
+                         isValidPayroll(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().payrollCode == existing().payrollCode &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['bonusPaisa', 'deductionPaisa', 'netSalaryPaisa', 'paymentMethod', 'accountId', 'status', 'paidAtMillis', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      // 9. Attendance
+      match /attendance/{attendanceId} {
+        allow get: if (isOwner(userId) || isAdmin()) && isValidId(attendanceId);
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if (isOwner(userId) || isAdmin()) && isValidId(attendanceId) &&
+                         incoming().keys().hasAll(['userId', 'targetType', 'targetId', 'targetName', 'dateKey', 'status', 'markedBy', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'targetType', 'targetId', 'targetName', 'classId', 'className', 'dateKey', 'status', 'remarks', 'markedBy', 'createdAt', 'updatedAt']) &&
+                         isValidAttendance(incoming(), userId) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if (isOwner(userId) || isAdmin()) && isValidId(attendanceId) &&
+                         isValidAttendance(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().targetId == existing().targetId &&
+                         incoming().dateKey == existing().dateKey &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'remarks', 'markedBy', 'updatedAt']);
+        allow delete: if (isOwner(userId) || isAdmin()) && isValidId(attendanceId);
+      }
+
+      // 10. Exams & Results
+      match /exams/{examId} {
+        allow get: if (isOwner(userId) || isAdmin()) && isValidId(examId);
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if (isOwner(userId) || isAdmin()) && isValidId(examId) &&
+                         incoming().keys().hasAll(['userId', 'examTitle', 'classId', 'className', 'subjectName', 'studentId', 'studentName', 'examDateKey', 'maxMarks', 'obtainedMarks', 'grade', 'gpaHundredths', 'published', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'examTitle', 'classId', 'className', 'subjectName', 'studentId', 'studentName', 'examDateKey', 'maxMarks', 'obtainedMarks', 'grade', 'gpaHundredths', 'published', 'createdAt', 'updatedAt']) &&
+                         isValidExamResult(incoming(), userId) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if (isOwner(userId) || isAdmin()) && isValidId(examId) &&
+                         isValidExamResult(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['obtainedMarks', 'grade', 'gpaHundredths', 'published', 'updatedAt']);
+        allow delete: if (isOwner(userId) || isAdmin()) && isValidId(examId);
+      }
+
+      // 11. Homework & Learning Materials
+      match /homework_materials/{materialId} {
+        allow get: if (isOwner(userId) || isAdmin()) && isValidId(materialId);
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if (isOwner(userId) || isAdmin()) && isValidId(materialId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'classId', 'className', 'subjectName', 'materialType', 'createdBy', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'classId', 'className', 'subjectName', 'materialType', 'description', 'dueDateKey', 'resourceUrl', 'createdBy', 'createdAt', 'updatedAt']) &&
+                         isValidLearningMaterial(incoming(), userId) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if (isOwner(userId) || isAdmin()) && isValidId(materialId) &&
+                         isValidLearningMaterial(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'dueDateKey', 'resourceUrl', 'updatedAt']);
+        allow delete: if (isOwner(userId) || isAdmin()) && isValidId(materialId);
+      }
+
+      // 12. Notices
+      match /notices/{noticeId} {
+        allow get: if (isOwner(userId) || isAdmin()) && isValidId(noticeId);
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if (isOwner(userId) || isAdmin()) && isValidId(noticeId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'body', 'audience', 'priority', 'createdBy', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'titleBn', 'body', 'bodyBn', 'audience', 'className', 'priority', 'createdBy', 'createdAt', 'updatedAt']) &&
+                         isValidNotice(incoming(), userId) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if (isOwner(userId) || isAdmin()) && isValidId(noticeId) &&
+                         isValidNotice(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'titleBn', 'body', 'bodyBn', 'audience', 'className', 'priority', 'updatedAt']);
+        allow delete: if (isOwner(userId) || isAdmin()) && isValidId(noticeId);
+      }
+
+      // 13. Library Books
+      match /library_books/{bookId} {
+        allow get: if (isOwner(userId) || isAdmin()) && isValidId(bookId);
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if (isOwner(userId) || isAdmin()) && isValidId(bookId) &&
+                         incoming().keys().hasAll(['userId', 'isbn', 'title', 'author', 'category', 'totalCopies', 'availableCopies', 'finePerDayPaisa', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'isbn', 'title', 'author', 'category', 'totalCopies', 'availableCopies', 'issuedToStudentId', 'issuedToStudentName', 'finePerDayPaisa', 'status', 'createdAt', 'updatedAt']) &&
+                         isValidLibraryBook(incoming(), userId) &&
+                         isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt);
+        allow update: if (isOwner(userId) || isAdmin()) && isValidId(bookId) &&
+                         isValidLibraryBook(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['availableCopies', 'issuedToStudentId', 'issuedToStudentName', 'status', 'updatedAt']);
+        allow delete: if (isOwner(userId) || isAdmin()) && isValidId(bookId);
+      }
+
+      // 14. Immutable Audit Logs
+      match /audit_logs/{logId} {
+        allow get: if (isOwner(userId) || isAdmin()) && isValidId(logId);
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if (isOwner(userId) || isAdmin()) && isValidId(logId) &&
+                         incoming().keys().hasAll(['userId', 'actorUid', 'actorName', 'action', 'module', 'targetId', 'summary', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'actorUid', 'actorName', 'action', 'module', 'targetId', 'summary', 'createdAt']) &&
+                         isValidAuditLog(incoming(), userId) &&
+                         isValidTimestamp(incoming().createdAt);
+        allow update, delete: if false;
+      }
+    }
+  }
+}

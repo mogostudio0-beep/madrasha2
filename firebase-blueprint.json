@@ -1,0 +1,390 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user and institution workspace settings",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "Display name" },
+        "email": { "type": "string", "description": "Google account email" },
+        "instituteName": { "type": "string", "description": "Institution English name" },
+        "instituteNameBn": { "type": "string", "description": "Institution Bengali name" },
+        "activeRole": { "type": "string", "enum": ["SUPER_ADMIN", "INSTITUTE_ADMIN", "ACCOUNTANT", "TEACHER", "STUDENT", "GUARDIAN", "ADMISSION_OFFICER"] },
+        "preferredLanguage": { "type": "string", "enum": ["EN", "BN"] },
+        "status": { "type": "string", "enum": ["ACTIVE", "SUSPENDED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client writes FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Client writes FieldValue.serverTimestamp()" }
+      },
+      "required": ["uid", "displayName", "email", "instituteName", "activeRole", "preferredLanguage", "status", "createdAt", "updatedAt"]
+    },
+    "StaffUser": {
+      "title": "StaffUser",
+      "description": "Institution staff, teacher, and role-access record",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "role": { "type": "string", "enum": ["SUPER_ADMIN", "INSTITUTE_ADMIN", "ACCOUNTANT", "TEACHER", "STUDENT", "GUARDIAN", "ADMISSION_OFFICER"] },
+        "department": { "type": "string" },
+        "monthlySalaryPaisa": { "type": "integer" },
+        "status": { "type": "string", "enum": ["ACTIVE", "SUSPENDED"] },
+        "permissionsNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "email", "role", "monthlySalaryPaisa", "status", "createdAt", "updatedAt"]
+    },
+    "AcademicClass": {
+      "title": "AcademicClass",
+      "description": "Class, course, batch, and routine definition",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "nameBn": { "type": "string" },
+        "courseCode": { "type": "string" },
+        "batchName": { "type": "string" },
+        "teacherName": { "type": "string" },
+        "scheduleSummary": { "type": "string" },
+        "monthlyFeePaisa": { "type": "integer" },
+        "admissionFeePaisa": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "courseCode", "batchName", "monthlyFeePaisa", "admissionFeePaisa", "createdAt", "updatedAt"]
+    },
+    "AdmissionApplication": {
+      "title": "AdmissionApplication",
+      "description": "Online admission form and approval workflow",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "applicationNo": { "type": "string" },
+        "studentName": { "type": "string" },
+        "studentNameBn": { "type": "string" },
+        "fatherName": { "type": "string" },
+        "motherName": { "type": "string" },
+        "guardianName": { "type": "string" },
+        "guardianPhone": { "type": "string" },
+        "address": { "type": "string" },
+        "previousInstitution": { "type": "string" },
+        "previousGpa": { "type": "string" },
+        "classId": { "type": "string" },
+        "className": { "type": "string" },
+        "admissionFeePaisa": { "type": "integer" },
+        "paymentMethod": { "type": "string", "enum": ["CASH", "BKASH", "NAGAD", "BANK"] },
+        "paymentRef": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED", "ENROLLED"] },
+        "studentId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "applicationNo", "studentName", "fatherName", "motherName", "guardianName", "guardianPhone", "address", "classId", "className", "admissionFeePaisa", "paymentMethod", "status", "createdAt", "updatedAt"]
+    },
+    "StudentProfile": {
+      "title": "StudentProfile",
+      "description": "Registered student profile and academic/financial link",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "studentCode": { "type": "string" },
+        "fullName": { "type": "string" },
+        "fullNameBn": { "type": "string" },
+        "fatherName": { "type": "string" },
+        "motherName": { "type": "string" },
+        "guardianName": { "type": "string" },
+        "guardianPhone": { "type": "string" },
+        "address": { "type": "string" },
+        "classId": { "type": "string" },
+        "className": { "type": "string" },
+        "batchName": { "type": "string" },
+        "rollNumber": { "type": "string" },
+        "monthlyFeePaisa": { "type": "integer" },
+        "discountPaisa": { "type": "integer" },
+        "status": { "type": "string", "enum": ["ACTIVE", "INACTIVE", "GRADUATED", "TRANSFERRED"] },
+        "admissionId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "studentCode", "fullName", "fatherName", "motherName", "guardianName", "guardianPhone", "address", "classId", "className", "batchName", "rollNumber", "monthlyFeePaisa", "discountPaisa", "status", "createdAt", "updatedAt"]
+    },
+    "FinancialAccount": {
+      "title": "FinancialAccount",
+      "description": "Cash drawer, bank account, or bKash/Nagad settlement account",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "nameBn": { "type": "string" },
+        "accountType": { "type": "string", "enum": ["CASH", "BANK", "MOBILE_BANKING"] },
+        "provider": { "type": "string" },
+        "accountNumber": { "type": "string" },
+        "openingBalancePaisa": { "type": "integer" },
+        "currentBalancePaisa": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "accountType", "provider", "openingBalancePaisa", "currentBalancePaisa", "createdAt", "updatedAt"]
+    },
+    "FeeInvoice": {
+      "title": "FeeInvoice",
+      "description": "Student fee invoice, installment, discount, late fee, and due tracking",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "invoiceNo": { "type": "string" },
+        "studentId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "className": { "type": "string" },
+        "feeCategory": { "type": "string", "enum": ["ADMISSION", "TUITION", "EXAM", "REGISTRATION", "CERTIFICATE", "LIBRARY", "OTHER"] },
+        "billingMonth": { "type": "string" },
+        "totalAmountPaisa": { "type": "integer" },
+        "discountPaisa": { "type": "integer" },
+        "lateFeePaisa": { "type": "integer" },
+        "paidAmountPaisa": { "type": "integer" },
+        "dueAmountPaisa": { "type": "integer" },
+        "status": { "type": "string", "enum": ["UNPAID", "PARTIAL", "PAID", "WAIVED"] },
+        "dueDateMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "invoiceNo", "studentId", "studentName", "className", "feeCategory", "billingMonth", "totalAmountPaisa", "discountPaisa", "lateFeePaisa", "paidAmountPaisa", "dueAmountPaisa", "status", "dueDateMillis", "createdAt", "updatedAt"]
+    },
+    "LedgerEntry": {
+      "title": "LedgerEntry",
+      "description": "Immutable double-entry financial transaction record in paisa (1/100 BDT)",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "txnCode": { "type": "string" },
+        "entryType": { "type": "string", "enum": ["INCOME", "EXPENSE", "TRANSFER", "SALARY", "REFUND"] },
+        "category": { "type": "string" },
+        "debitAccountId": { "type": "string" },
+        "debitAccountName": { "type": "string" },
+        "creditAccountId": { "type": "string" },
+        "creditAccountName": { "type": "string" },
+        "amountPaisa": { "type": "integer" },
+        "paymentMethod": { "type": "string", "enum": ["CASH", "BKASH", "NAGAD", "BANK"] },
+        "referenceNo": { "type": "string" },
+        "studentId": { "type": "string" },
+        "invoiceId": { "type": "string" },
+        "vendorOrPayee": { "type": "string" },
+        "description": { "type": "string" },
+        "approvalStatus": { "type": "string", "enum": ["APPROVED", "PENDING", "VOIDED"] },
+        "createdBy": { "type": "string" },
+        "txnDateMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "txnCode", "entryType", "category", "debitAccountId", "debitAccountName", "creditAccountId", "creditAccountName", "amountPaisa", "paymentMethod", "approvalStatus", "createdBy", "txnDateMillis", "createdAt", "updatedAt"]
+    },
+    "PayrollRecord": {
+      "title": "PayrollRecord",
+      "description": "Monthly salary payroll and slip record",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "payrollCode": { "type": "string" },
+        "staffId": { "type": "string" },
+        "staffName": { "type": "string" },
+        "role": { "type": "string" },
+        "billingMonth": { "type": "string" },
+        "basicSalaryPaisa": { "type": "integer" },
+        "bonusPaisa": { "type": "integer" },
+        "deductionPaisa": { "type": "integer" },
+        "netSalaryPaisa": { "type": "integer" },
+        "paymentMethod": { "type": "string", "enum": ["CASH", "BKASH", "NAGAD", "BANK"] },
+        "accountId": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "PAID"] },
+        "paidAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "payrollCode", "staffId", "staffName", "role", "billingMonth", "basicSalaryPaisa", "bonusPaisa", "deductionPaisa", "netSalaryPaisa", "paymentMethod", "accountId", "status", "paidAtMillis", "createdAt", "updatedAt"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Daily student or teacher attendance entry",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "targetType": { "type": "string", "enum": ["STUDENT", "TEACHER"] },
+        "targetId": { "type": "string" },
+        "targetName": { "type": "string" },
+        "classId": { "type": "string" },
+        "className": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "status": { "type": "string", "enum": ["PRESENT", "ABSENT", "LATE"] },
+        "remarks": { "type": "string" },
+        "markedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "targetType", "targetId", "targetName", "dateKey", "status", "markedBy", "createdAt", "updatedAt"]
+    },
+    "ExamResult": {
+      "title": "ExamResult",
+      "description": "Subject-wise marks, grade, and GPA record",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "examTitle": { "type": "string" },
+        "classId": { "type": "string" },
+        "className": { "type": "string" },
+        "subjectName": { "type": "string" },
+        "studentId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "examDateKey": { "type": "string" },
+        "maxMarks": { "type": "integer" },
+        "obtainedMarks": { "type": "integer" },
+        "grade": { "type": "string" },
+        "gpaHundredths": { "type": "integer" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "examTitle", "classId", "className", "subjectName", "studentId", "studentName", "examDateKey", "maxMarks", "obtainedMarks", "grade", "gpaHundredths", "published", "createdAt", "updatedAt"]
+    },
+    "LearningMaterial": {
+      "title": "LearningMaterial",
+      "description": "Homework, assignment, PDF note, or video learning link",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "classId": { "type": "string" },
+        "className": { "type": "string" },
+        "subjectName": { "type": "string" },
+        "materialType": { "type": "string", "enum": ["HOMEWORK", "PDF_NOTE", "VIDEO_LINK"] },
+        "description": { "type": "string" },
+        "dueDateKey": { "type": "string" },
+        "resourceUrl": { "type": "string" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "classId", "className", "subjectName", "materialType", "createdBy", "createdAt", "updatedAt"]
+    },
+    "NoticeItem": {
+      "title": "NoticeItem",
+      "description": "Institutional notice and notification item",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "titleBn": { "type": "string" },
+        "body": { "type": "string" },
+        "bodyBn": { "type": "string" },
+        "audience": { "type": "string", "enum": ["ALL", "STUDENTS", "GUARDIANS", "TEACHERS", "CLASS"] },
+        "className": { "type": "string" },
+        "priority": { "type": "string", "enum": ["NORMAL", "URGENT"] },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "body", "audience", "priority", "createdBy", "createdAt", "updatedAt"]
+    },
+    "LibraryBook": {
+      "title": "LibraryBook",
+      "description": "Library inventory and book issue/return record",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "isbn": { "type": "string" },
+        "title": { "type": "string" },
+        "author": { "type": "string" },
+        "category": { "type": "string" },
+        "totalCopies": { "type": "integer" },
+        "availableCopies": { "type": "integer" },
+        "issuedToStudentId": { "type": "string" },
+        "issuedToStudentName": { "type": "string" },
+        "finePerDayPaisa": { "type": "integer" },
+        "status": { "type": "string", "enum": ["AVAILABLE", "ISSUED", "OVERDUE"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "isbn", "title", "author", "category", "totalCopies", "availableCopies", "finePerDayPaisa", "status", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable financial and administrative audit log",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "actorUid": { "type": "string" },
+        "actorName": { "type": "string" },
+        "action": { "type": "string" },
+        "module": { "type": "string" },
+        "targetId": { "type": "string" },
+        "summary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "actorUid", "actorName", "action", "module", "targetId", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated institute/user profile"
+    },
+    "/users/{userId}/staff_users/{staffId}": {
+      "schema": { "$ref": "#/entities/StaffUser" },
+      "description": "Role-based staff and teacher accounts"
+    },
+    "/users/{userId}/classes/{classId}": {
+      "schema": { "$ref": "#/entities/AcademicClass" },
+      "description": "Classes, courses, batches, and routines"
+    },
+    "/users/{userId}/admissions/{admissionId}": {
+      "schema": { "$ref": "#/entities/AdmissionApplication" },
+      "description": "Online admission applications"
+    },
+    "/users/{userId}/students/{studentId}": {
+      "schema": { "$ref": "#/entities/StudentProfile" },
+      "description": "Registered student profiles"
+    },
+    "/users/{userId}/accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/FinancialAccount" },
+      "description": "Cash, bank, bKash, and Nagad financial accounts"
+    },
+    "/users/{userId}/fee_invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/FeeInvoice" },
+      "description": "Student fee invoices and due tracking"
+    },
+    "/users/{userId}/ledger_entries/{entryId}": {
+      "schema": { "$ref": "#/entities/LedgerEntry" },
+      "description": "Immutable double-entry financial transaction ledger"
+    },
+    "/users/{userId}/payrolls/{payrollId}": {
+      "schema": { "$ref": "#/entities/PayrollRecord" },
+      "description": "Monthly teacher and staff payroll records"
+    },
+    "/users/{userId}/attendance/{attendanceId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Daily student and teacher attendance records"
+    },
+    "/users/{userId}/exams/{examId}": {
+      "schema": { "$ref": "#/entities/ExamResult" },
+      "description": "Subject-wise marks, grades, and GPA results"
+    },
+    "/users/{userId}/homework_materials/{materialId}": {
+      "schema": { "$ref": "#/entities/LearningMaterial" },
+      "description": "Homework, PDF notes, and video links"
+    },
+    "/users/{userId}/notices/{noticeId}": {
+      "schema": { "$ref": "#/entities/NoticeItem" },
+      "description": "Institutional notices and notifications"
+    },
+    "/users/{userId}/library_books/{bookId}": {
+      "schema": { "$ref": "#/entities/LibraryBook" },
+      "description": "Library inventory and book lending"
+    },
+    "/users/{userId}/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable audit trail"
+    }
+  }
+}
